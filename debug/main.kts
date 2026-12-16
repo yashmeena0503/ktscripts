@@ -1,5 +1,5 @@
 @file:Dependencies(
-    libraries = ["cui", "rotation"]
+    libraries = ["cui", "rotation", "location"]
 )
 
 import net.minecraft.client.Minecraft
@@ -49,7 +49,8 @@ on<GuiEvent.Render.Any.Post> {
     val mc = Minecraft.getInstance()
     val level = mc.level ?: return@on
     val lines = listOf(
-        "Entities: ${level.entitiesForRendering().count()}"
+        "Entities: ${level.entitiesForRendering().count()}",
+        "World: ${location.world}"
     )
 
     lines.forEachIndexed { i, line ->
