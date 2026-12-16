@@ -2,6 +2,7 @@ import com.mojang.blaze3d.platform.InputConstants
 import foo.starred.cascade.screen.CascadeScreen
 import foo.starred.cascade.events.impl.MouseEvent
 import foo.starred.cascade.graphics.geometry.CascadeGeometricColor
+import foo.starred.cascade.graphics.font.CascadeFonts
 import foo.starred.cascade.primitives.impl.RectanglePrimitive.Companion.rectangle
 import foo.starred.cascade.primitives.impl.TextPrimitive.Companion.text
 import net.minecraft.network.chat.Component
@@ -37,12 +38,12 @@ class CuiScreen(entries: Collection<CuiEntry>) : CascadeScreen("Cui") {
             }
 
             val label = text {
-                x = left + 4f
                 y = top + 3f
                 text = Component.literal(entry.name)
                 textSize = 8f
                 shadow = true
             }
+            label.x = left + (box.width - CascadeFonts.sans.width(entry.name, size = 8f)) / 2f
 
             fun refresh() {
                 val on = entry.isOn()
