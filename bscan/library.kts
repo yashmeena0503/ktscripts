@@ -337,6 +337,12 @@ class Bscan {
         } else if (!oldIsOre && newIsOre) {
             // respawn, force rescan next tick
             lastCachedPos = null
+        } else if (oldIsOre && newIsOre && blockId(old) != blockId(new) && currentTarget?.pos == pos) {
+            // current target turned into a different ore (example mithril to titanium)
+            // ignore it for 5 ticks so pickTarget moves on
+            ignored[pos.immutable()] = ticks + 5
+            currentTarget = null
+            nextTargetAllowed = ticks + 2
         }
     }
 }
