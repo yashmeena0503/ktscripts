@@ -16,9 +16,13 @@ val mc = Minecraft.getInstance()
 var active by state { false }
 val groupTitanium = "titanium"
 val groupMithril3 = "mithril3"
+val groupMithril2 = "mithril2"
 val testGroups = mapOf(
     "minecraft:polished_diorite" to BlockConfig(groupTitanium, 1),
     "minecraft:light_blue_wool" to BlockConfig(groupMithril3, 2),
+    "minecraft:prismarine" to BlockConfig(groupMithril2, 3),
+    "minecraft:dark_prismarine" to BlockConfig(groupMithril2, 3),
+    "minecraft:prismarine_bricks" to BlockConfig(groupMithril2, 3),
 )
 var lastLookTarget: Target? = null
 var lastLookAngle: Angle? = null
