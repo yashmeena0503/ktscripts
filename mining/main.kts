@@ -1,0 +1,83 @@
+@file:Dependencies(
+    libraries = ["cui", "pui", "nya", "bscan", "rotation"]
+)
+
+import net.minecraft.client.Minecraft
+import com.mojang.blaze3d.platform.InputConstants
+import ktscript.scripts.bscan.BlockConfig
+import ktscript.scripts.bscan.Target
+import ktscript.scripts.bscan.Angle
+
+val name = "Mining"
+var enabled by state { false }
+cui.register(name, { enabled }) { enabled = !enabled }
+
+var active by state { false }
+val groupTitanium = "titanium"
+val groupMithril3 = "mithril3"
+val testGroups = mapOf(
+    "minecraft:polished_diorite" to BlockConfig(groupTitanium, 1),
+    "minecraft:light_blue_wool" to BlockConfig(groupMithril3, 2),
+)
+
+var lastLookTarget: Target? = null
+var lastLookAngle: Angle? = null
+
+fun startScan() {
+    bscan.instance.setGroups(testGroups)
+    bscan.instance.start()
+}
+fun stopScan() {
+    bscan.instance.stop()
+    rotation.stop()
+    lastLookTarget = null
+    lastLookAngle = null
+}
+
+on<InputEvent.Keyboard.Press> {
+    if (keyEvent.key() == InputConstants.KEY_G) {
+        active = !active
+        if (active) startScan() else stopScan()
+    }
+}
+
+on<TickEvent.Client.End> {
+    if (!active) return@on
+    val cur = bscan.instance.current() ?: return@on
+    val ang = cur.targetAngle ?: return@on
+    if (cur !== lastLookTarget || ang !== lastLookAngle) {
+        lastLookTarget = cur
+        lastLookAngle = ang
+        rotation.look(ang.yaw, ang.pitch)
+    }
+}
+
+on<GuiEvent.Render.Any.Post> {
+    if (!enabled) return@on
+    val cur = bscan.instance.current()
+    val totalAngles = bscan.instance.targets().sumOf { it.angles.size }
+    val header = listOf(
+        nya.state("Mining", active),
+        "targets: ${bscan.instance.targets().size}",
+        "rays: $totalAngles",
+        "dominant: ${bscan.instance.dominantOrLast() ?: "-"}",
+    )
+    val currentLines = cur?.let {
+        val distance = kotlin.math.sqrt(it.eyeDistSq)
+        listOf(
+            "",
+            "position: ${it.pos.x}, ${it.pos.y}, ${it.pos.z}",
+            "id: ${it.identifier}",
+            "group: ${it.group}, priority: ${it.priority}",
+            "distance: %.1f".format(distance),
+            "mined ticks: ${it.minedTicks}",
+            "has arrived: ${it.hasArrived}",
+            "angles: ${it.angles.size}",
+        )
+    } ?: listOf("cur: -")
+    pui.render(graphics, header + currentLines)
+}
+
+unload {
+    stopScan()
+}

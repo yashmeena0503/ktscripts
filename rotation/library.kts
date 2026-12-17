@@ -11,7 +11,7 @@ enum class Easing(val at: (Double) -> Double) {
     BACK    ({ t -> 1 + 2 * (t - 1).pow(3) + (t - 1).pow(2) }), // ~4% overshoot, then correct
 }
 
-var speed = 350.0 // average deg/s
+var speed = 150.0 // average deg/s
 var easing = Easing.OUT
 var active = false
     private set
