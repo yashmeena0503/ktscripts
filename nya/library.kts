@@ -25,3 +25,6 @@ fun nameOf(obj: Any): String = obj.javaClass.name.substringAfterLast('.')
 // cuts a string to "max" characters and adds "..." if its longer
 fun truncate(text: String, max: Int = 27): String =
     if (text.length <= max) text else text.take(max) + "..."
+
+fun state(text: String, on: Boolean): Component =
+    Component.literal(text).withStyle(if (on) ChatFormatting.GREEN else ChatFormatting.RED)

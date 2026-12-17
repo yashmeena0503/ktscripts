@@ -1,5 +1,5 @@
 @file:Dependencies(
-    libraries = ["cui", "rotation", "location"]
+    libraries = ["cui", "pui", "rotation", "location"]
 )
 
 import net.minecraft.client.Minecraft
@@ -52,10 +52,5 @@ on<GuiEvent.Render.Any.Post> {
         "Entities: ${level.entitiesForRendering().count()}",
         "World: ${location.world}"
     )
-
-    lines.forEachIndexed { i, line ->
-        val y = 2 + i * 10
-        graphics.fill(2, y, mc.font.width(line) + 6, y + 10, 0x90505050.toInt())
-        graphics.text(mc.font, line, 4, y + 1, 0xFFE0E0E0.toInt())
-    }
+    pui.render(graphics, lines)
 }
