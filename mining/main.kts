@@ -12,6 +12,7 @@ val name = "Mining"
 var enabled by state { false }
 cui.register(name, { enabled }) { enabled = !enabled }
 
+val mc = Minecraft.getInstance()
 var active by state { false }
 val groupTitanium = "titanium"
 val groupMithril3 = "mithril3"
@@ -19,22 +20,24 @@ val testGroups = mapOf(
     "minecraft:polished_diorite" to BlockConfig(groupTitanium, 1),
     "minecraft:light_blue_wool" to BlockConfig(groupMithril3, 2),
 )
-
 var lastLookTarget: Target? = null
 var lastLookAngle: Angle? = null
 
 fun startScan() {
     bscan.instance.setGroups(testGroups)
     bscan.instance.start()
+    mc.options.keyAttack.setDown(true)
 }
 fun stopScan() {
     bscan.instance.stop()
     rotation.stop()
     lastLookTarget = null
     lastLookAngle = null
+    mc.options.keyAttack.setDown(false)
 }
 
 on<InputEvent.Keyboard.Press> {
+    if (!enabled) return@on
     if (keyEvent.key() == InputConstants.KEY_G) {
         active = !active
         if (active) startScan() else stopScan()
