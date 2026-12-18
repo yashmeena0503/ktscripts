@@ -4,6 +4,8 @@ import net.minecraft.network.chat.Component
 import foo.starred.kontext.abstraction.client.extension.mainThread
 import foo.starred.ktscript.api.lifecycle.singleton.impl.KTScriptSingletons
 import java.util.concurrent.atomic.AtomicReference
+import net.minecraft.core.component.DataComponents
+import net.minecraft.world.item.ItemStack
 
 fun chat(message: String, prefix: String? = null) {
     chat(Component.literal(message), prefix)
@@ -28,3 +30,9 @@ fun truncate(text: String, max: Int = 27): String =
 
 fun state(text: String, on: Boolean): Component =
     Component.literal(text).withStyle(if (on) ChatFormatting.GREEN else ChatFormatting.RED)
+
+fun ItemStack.getCustomIdOrNull(): String? =
+    get(DataComponents.CUSTOM_DATA)
+    ?.copyTag()
+    ?.getString("id")
+    ?.orElse(null)
