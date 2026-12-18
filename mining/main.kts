@@ -7,6 +7,9 @@ import com.mojang.blaze3d.platform.InputConstants
 import ktscript.scripts.bscan.BlockConfig
 import ktscript.scripts.bscan.Target
 import ktscript.scripts.bscan.Angle
+import net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
+import foo.starred.kontext.abstraction.client.extension.mainThread
 
 val name = "Mining"
 var enabled by state { false }
@@ -47,6 +50,15 @@ on<InputEvent.Keyboard.Press> {
         if (active) startScan() else stopScan()
     }
 }
+
+fun serverInterrupted() = mainThread {
+    if (!active) return@mainThread
+    nya.chat("server interrupted", "mining")
+    active = false
+    stopScan()
+}
+on<PacketEvent.Receive, ClientboundPlayerRotationPacket> { serverInterrupted() }
+on<PacketEvent.Receive, ClientboundPlayerPositionPacket> { serverInterrupted() }
 
 on<TickEvent.Client.End> {
     if (!active) return@on
