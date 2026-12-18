@@ -13,7 +13,7 @@ var enabled by state { false }
 cui.register(name, { enabled }) { enabled = !enabled }
 
 val mc = Minecraft.getInstance()
-var active by state { false }
+var active = false
 val groupTitanium = "titanium"
 val groupMithril3 = "mithril3"
 val groupMithril2 = "mithril2"
