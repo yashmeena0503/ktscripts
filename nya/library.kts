@@ -30,9 +30,3 @@ fun truncate(text: String, max: Int = 27): String =
 
 fun state(text: String, on: Boolean): Component =
     Component.literal(text).withStyle(if (on) ChatFormatting.GREEN else ChatFormatting.RED)
-
-fun ItemStack.getCustomIdOrNull(): String? =
-    get(DataComponents.CUSTOM_DATA)
-    ?.copyTag()
-    ?.getString("id")
-    ?.orElse(null)

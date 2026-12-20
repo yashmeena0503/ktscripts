@@ -6,6 +6,7 @@ import foo.starred.kontext.abstraction.client.extension.mainThread
 import net.minecraft.client.Minecraft
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.InteractionHand
+import com.github.noamm9.utils.items.ItemUtils.skyblockId
 
 var enabled by state { false }
 cui.register("Fire Veil Overlay", { enabled }) { enabled = !enabled }
@@ -23,7 +24,7 @@ on<PacketEvent.Send, ServerboundUseItemPacket> {
     if (!enabled || hand != InteractionHand.MAIN_HAND) return@on
     mainThread {
         val p = mc.player ?: return@mainThread
-        val id = with(nya) { p.mainHandItem.getCustomIdOrNull() }
+        val id = p.mainHandItem.skyblockId ?: return@mainThread
         if (id != "FIRE_VEIL_WAND") return@mainThread
         castAt = System.currentTimeMillis()
         cx = p.x
