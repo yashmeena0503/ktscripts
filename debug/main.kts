@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands
 import com.mojang.brigadier.CommandDispatcher
 import foo.starred.kontext.abstraction.client.extension.mainThread
+import com.github.noamm9.utils.items.ItemUtils.skyblockId
 
 val name = "Debug"
 var enabled by state { false }
@@ -48,9 +49,11 @@ on<GuiEvent.Render.Any.Post> {
     if (!enabled) return@on
     val mc = Minecraft.getInstance()
     val level = mc.level ?: return@on
+    val held = mc.player?.mainHandItem
     val lines = listOf(
         "Entities: ${level.entitiesForRendering().count()}",
-        "World: ${location.world}"
+        "World: ${location.world}",
+        "SkyblockId: ${held?.skyblockId?.ifEmpty { "none" } ?: "none"}",
     )
     pui.render(graphics, lines)
 }
