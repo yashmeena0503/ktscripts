@@ -29,6 +29,8 @@ var target: Creeper? = null
 var lockedAt = 0L
 // how long a ghost must exist before we "see" it, mimicing human reaction time for noticing respawns
 var reactionMs = 400L
+// full horizontal cone in degrees, ghosts inside it are prioritized when picking targets
+var targetFov = 110f
 val firstSeen = mutableMapOf<Int, Long>() // entity_id to spawn-noticed time
 
 // corners (169, 41) and (117, 98)
@@ -79,6 +81,8 @@ on<TickEvent.Client.End> {
     firstSeen.keys.removeIf { mc.level?.getEntity(it) == null }
     found.forEach { firstSeen.putIfAbsent(it.id, now) }
     fun noticed(c: Creeper) = firstSeen[c.id]?.let { now - it >= reactionMs } == true
+    fun yawTo(c: Creeper) = Math.toDegrees(atan2(c.z - player.z, c.x - player.x)).toFloat() - 90f
+    fun inFov(c: Creeper) = abs(Mth.wrapDegrees(yawTo(c) - player.yRot)) <= targetFov / 2
     target?.let {
         if (!it.isAlive || !inArea(it)) target = null
         else if (now - lockedAt > 4000) { // can't reach or hit it
@@ -86,26 +90,23 @@ on<TickEvent.Client.End> {
             target = null
         }
     }
-    // TODO only change target to this nearby ghost if its under
-    // player fov or just under max fov that is 110, more legit looking
-    // this probably requires rotation lib changes idk
-    //
     // target stays persistent while its under or 10 blocks further away
     // otherwise if there is another ghost more nearby, target = this nearby ghost
+    // ghosts in fov are targetted first, if non only then closest ghost is picked
     val current = target
     if (current == null || player.distanceToSqr(current) > 100.0) {
-        found
-            .filter { noticed(it) && it.id !in ignored && !isBehindWall(it) }
+        val visible = found.filter { noticed(it) && it.id !in ignored && !isBehindWall(it) }
+        visible
+            .filter { inFov(it) }
+            .ifEmpty { visible }
             .minByOrNull { player.distanceToSqr(it) }
             // also stops the current target from resetting its own 4s timeout
             ?.takeIf { current == null || player.distanceToSqr(it) < player.distanceToSqr(current) }
             ?.let { target = it; lockedAt = now }
     }
     val locked = target ?: return@on release()
-    val dx = locked.x - player.x
-    val dz = locked.z - player.z
-    val dist = hypot(dx, dz)
-    val yaw = Math.toDegrees(atan2(dz, dx)).toFloat() - 90f
+    val dist = hypot(locked.x - player.x, locked.z - player.z)
+    val yaw = yawTo(locked)
     // TODO vary pitch instead of constant 0
     rotation.look(yaw, 0f)
     // a wide stop radius instead of an exact point, sliding past it still should leave the mob in reach
