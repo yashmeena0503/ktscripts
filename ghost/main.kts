@@ -42,6 +42,15 @@ var reactionMs = 400L
 // pause between stopping in front of ghost and left clicking it
 var attackDelayMs = 150L
 var stoppedAt = 0L
+// stand idle after a click before moving onto new target
+var clickDelayMs = 200L
+var resumeAt = 0L
+// after turning more than fov degrees or smth, hold still before walking/clicking
+// simulating flicks behind you
+// so like when you turn outside ur fov u gotta look and register whatever is in front of you before acting
+var turnDelayMs = 150L
+var wideTurn = false
+var turnedAt = 0L
 // how close to the ghost should you stop, should be <3 else ur out of hitrange
 var stopDistance = 2.5
 var coastTicks = 2.0
@@ -96,6 +105,7 @@ on<TickEvent.Client.End> {
     // prune only on despawn, so a ghost knocked off ghostY isn't "new" again
     firstSeen.keys.removeIf { mc.level?.getEntity(it) == null }
     found.forEach { firstSeen.putIfAbsent(it.id, now) }
+    if (now < resumeAt) return@on release()
     fun noticed(c: Creeper) = firstSeen[c.id]?.let { now - it >= reactionMs } == true
     fun yawTo(c: Creeper) = Math.toDegrees(atan2(c.z - player.z, c.x - player.x)).toFloat() - 90f
     fun inFov(c: Creeper) = abs(Mth.wrapDegrees(yawTo(c) - player.yRot)) <= targetFov / 2
@@ -122,6 +132,8 @@ on<TickEvent.Client.End> {
                 target = it
                 lockedAt = now
                 stoppedAt = 0L
+                wideTurn = !inFov(it)
+                turnedAt = 0L
                 aimPitch = drift(aimPitch, 4f, 13f)
                 aimYawOffset = drift(aimYawOffset, -5f, 5f)
             }
@@ -130,6 +142,11 @@ on<TickEvent.Client.End> {
     val dist = hypot(locked.x - player.x, locked.z - player.z)
     val yaw = yawTo(locked)
     rotation.look(yaw + aimYawOffset, aimPitch)
+    if (wideTurn) {
+        if (turnedAt == 0L && abs(Mth.wrapDegrees(yaw + aimYawOffset - player.yRot)) < 5f) turnedAt = now
+        if (turnedAt == 0L || now - turnedAt < turnDelayMs) return@on mc.options.keyUp.setDown(false)
+        wideTurn = false
+    }
     // a wide stop radius instead of an exact point, sliding past it still should leave the mob in reach
     // speed toward the ghost, used to predict the slide after releasing W
     val v = player.deltaMovement
@@ -144,6 +161,7 @@ on<TickEvent.Client.End> {
     if (hit.id in ignored || !inArea(hit) || !noticed(hit)) return@on
     if (hit.id == locked.id && (stoppedAt == 0L || now - stoppedAt < attackDelayMs)) return@on
     ignored[hit.id] = now + 500
+    resumeAt = now + clickDelayMs
     KeyMapping.click(InputConstants.getKey(mc.options.keyAttack.saveString()))
     // hitting a different ghost on the way is a free click, the lock stays
     if (hit.id == locked.id) target = null
