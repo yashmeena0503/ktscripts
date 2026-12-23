@@ -27,6 +27,9 @@ var ghostCount = 0
 val ignored = mutableMapOf<Int, Long>()
 var target: Creeper? = null
 var lockedAt = 0L
+// how long a ghost must exist before we "see" it, mimicing human reaction time for noticing respawns
+var reactionMs = 400L
+val firstSeen = mutableMapOf<Int, Long>() // entity_id to spawn-noticed time
 
 // corners (169, 41) and (117, 98)
 fun inArea(c: Creeper) = !areaOnly || (c.blockX in 117..169 && c.blockZ in 41..98)
@@ -72,6 +75,10 @@ on<TickEvent.Client.End> {
     val player = mc.player ?: return@on
     val now = System.currentTimeMillis()
     ignored.values.removeIf { now > it }
+    // prune only on despawn, so a ghost knocked off ghostY isn't "new" again
+    firstSeen.keys.removeIf { mc.level?.getEntity(it) == null }
+    found.forEach { firstSeen.putIfAbsent(it.id, now) }
+    fun noticed(c: Creeper) = firstSeen[c.id]?.let { now - it >= reactionMs } == true
     target?.let {
         if (!it.isAlive || !inArea(it)) target = null
         else if (now - lockedAt > 4000) { // can't reach or hit it
@@ -88,7 +95,7 @@ on<TickEvent.Client.End> {
     val current = target
     if (current == null || player.distanceToSqr(current) > 100.0) {
         found
-            .filter { it.id !in ignored && !isBehindWall(it) }
+            .filter { noticed(it) && it.id !in ignored && !isBehindWall(it) }
             .minByOrNull { player.distanceToSqr(it) }
             // also stops the current target from resetting its own 4s timeout
             ?.takeIf { current == null || player.distanceToSqr(it) < player.distanceToSqr(current) }
@@ -105,7 +112,7 @@ on<TickEvent.Client.End> {
     mc.options.keyUp.setDown(dist > 2.5 && abs(Mth.wrapDegrees(yaw - player.yRot)) < 45f)
 
     val hit = (mc.hitResult as? EntityHitResult)?.entity as? Creeper ?: return@on
-    if (hit.id in ignored || !inArea(hit)) return@on
+    if (hit.id in ignored || !inArea(hit) || !noticed(hit)) return@on
     ignored[hit.id] = now + 500
     KeyMapping.click(InputConstants.getKey(mc.options.keyAttack.saveString()))
     // hitting a different ghost on the way is a free click, the lock stays
@@ -114,6 +121,7 @@ on<TickEvent.Client.End> {
 
 on<InputEvent.Keyboard.Press> {
     if (!enabled) return@on
+
     if (keyEvent.key() == InputConstants.KEY_G) {
         active = !active
         if (!active) stop()
