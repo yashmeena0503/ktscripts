@@ -15,6 +15,7 @@ import net.minecraft.world.phys.HitResult
 val name = "Ghost"
 var enabled by state { false }
 cui.register(name, { enabled }) { enabled = !enabled }
+var areaOnly = true
 var active = false
 val mc = Minecraft.getInstance()
 val ghostY = 76 // only account for ghosts that are standing on the flat area
@@ -27,9 +28,12 @@ val ignored = mutableMapOf<Int, Long>()
 var target: Creeper? = null
 var lockedAt = 0L
 
+// corners (169, 41) and (117, 98)
+fun inArea(c: Creeper) = !areaOnly || (c.blockX in 117..169 && c.blockZ in 41..98)
+
 fun ghosts() = mc.level?.entitiesForRendering()
     ?.filterIsInstance<Creeper>()
-    ?.filter { it.isAlive && it.blockY == ghostY }
+    ?.filter { it.isAlive && it.blockY == ghostY && inArea(it) }
     .orEmpty()
 
 // long raycast from the player's eye to the ghost's center
@@ -69,7 +73,7 @@ on<TickEvent.Client.End> {
     val now = System.currentTimeMillis()
     ignored.values.removeIf { now > it }
     target?.let {
-        if (!it.isAlive) target = null
+        if (!it.isAlive || !inArea(it)) target = null
         else if (now - lockedAt > 4000) { // can't reach or hit it
             ignored[it.id] = now + 5000
             target = null
@@ -101,7 +105,7 @@ on<TickEvent.Client.End> {
     mc.options.keyUp.setDown(dist > 2.5 && abs(Mth.wrapDegrees(yaw - player.yRot)) < 45f)
 
     val hit = (mc.hitResult as? EntityHitResult)?.entity as? Creeper ?: return@on
-    if (hit.id in ignored) return@on
+    if (hit.id in ignored || !inArea(hit)) return@on
     ignored[hit.id] = now + 500
     KeyMapping.click(InputConstants.getKey(mc.options.keyAttack.saveString()))
     // hitting a different ghost on the way is a free click, the lock stays
