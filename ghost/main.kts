@@ -49,6 +49,10 @@ var resumeAt = 0L
 // simulating flicks behind you
 // so like when you turn outside ur fov u gotta look and register whatever is in front of you before acting
 var turnDelayMs = 150L
+// max offset for when you turn uh more than fov
+// simulates uh, well when you turn around obv u don't look straight at ur enemy
+// this offsets ur aim so its just a regular turn
+var wideTurnYawOffset = 45f
 var wideTurn = false
 var turnedAt = 0L
 // how close to the ghost should you stop, should be <3 else ur out of hitrange
@@ -135,7 +139,9 @@ on<TickEvent.Client.End> {
                 wideTurn = !inFov(it)
                 turnedAt = 0L
                 aimPitch = drift(aimPitch, 4f, 13f)
-                aimYawOffset = drift(aimYawOffset, -5f, 5f)
+                // NOTE the offset for yaw is here and also below in code
+                val range = if (wideTurn) wideTurnYawOffset else 5f
+                aimYawOffset = drift(aimYawOffset, -range, range)
             }
     }
     val locked = target ?: return@on release()
@@ -146,6 +152,9 @@ on<TickEvent.Client.End> {
         if (turnedAt == 0L && abs(Mth.wrapDegrees(yaw + aimYawOffset - player.yRot)) < 5f) turnedAt = now
         if (turnedAt == 0L || now - turnedAt < turnDelayMs) return@on mc.options.keyUp.setDown(false)
         wideTurn = false
+        // NOTE second place for yaw offset
+        // correct back to target
+        aimYawOffset = drift(0f, -5f, 5f)
     }
     // a wide stop radius instead of an exact point, sliding past it still should leave the mob in reach
     // speed toward the ghost, used to predict the slide after releasing W
