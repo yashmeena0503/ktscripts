@@ -75,12 +75,22 @@ on<TickEvent.Client.End> {
             target = null
         }
     }
-    val locked = target
-        ?: found
+    // TODO only change target to this nearby ghost if its under
+    // player fov or just under max fov that is 110, more legit looking
+    // this probably requires rotation lib changes idk
+    //
+    // target stays persistent while its under or 10 blocks further away
+    // otherwise if there is another ghost more nearby, target = this nearby ghost
+    val current = target
+    if (current == null || player.distanceToSqr(current) > 100.0) {
+        found
             .filter { it.id !in ignored && !isBehindWall(it) }
             .minByOrNull { player.distanceToSqr(it) }
-            ?.also { target = it; lockedAt = now }
-        ?: return@on release()
+            // also stops the current target from resetting its own 4s timeout
+            ?.takeIf { current == null || player.distanceToSqr(it) < player.distanceToSqr(current) }
+            ?.let { target = it; lockedAt = now }
+    }
+    val locked = target ?: return@on release()
     val dx = locked.x - player.x
     val dz = locked.z - player.z
     val dist = hypot(dx, dz)
