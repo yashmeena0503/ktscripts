@@ -8,7 +8,9 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.monster.Creeper
+import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.EntityHitResult
+import net.minecraft.world.phys.HitResult
 
 val name = "Ghost"
 var enabled by state { false }
@@ -27,6 +29,25 @@ fun ghosts() = mc.level?.entitiesForRendering()
     ?.filter { it.isAlive && it.blockY == ghostY }
     .orEmpty()
 
+// long raycast from the player's eye to the ghost's center
+// if the first block hit is closer than the ghost, the ghost is behind a wall
+fun isBehindWall(target: Creeper): Boolean {
+    val player = mc.player ?: return true
+    val eye = player.getEyePosition()
+    val center = target.boundingBox.center
+    val hit = mc.level?.clip(
+        ClipContext(
+            eye,
+            center,
+            ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE,
+            player
+        )
+    ) ?: return false
+    return hit.type == HitResult.Type.BLOCK &&
+        hit.location.distanceTo(eye) < eye.distanceTo(center) - 0.2 // 0.2 is tolerance
+}
+
 fun release() {
     mc.options.keyUp.setDown(false)
     rotation.stop()
@@ -44,7 +65,7 @@ on<TickEvent.Client.End> {
     val now = System.currentTimeMillis()
     clicked.values.removeIf { now - it > 500 } // remove after n miliseconds
     val target = found
-        .filter { it.id !in clicked }
+        .filter { it.id !in clicked && !isBehindWall(it) }
         .minByOrNull { player.distanceToSqr(it) }
         ?: return@on release()
     val dx = target.x - player.x
