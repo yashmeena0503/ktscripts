@@ -28,6 +28,7 @@ val ignored = mutableMapOf<Int, Long>()
 var target: Creeper? = null
 var lockedAt = 0L
 var aimPitch = 0f
+var aimYawOffset = 0f
 // how long a ghost must exist before we "see" it, mimicing human reaction time for noticing respawns
 var reactionMs = 400L
 // pause between stopping in front of ghost and left clicking it
@@ -114,12 +115,13 @@ on<TickEvent.Client.End> {
                 lockedAt = now
                 stoppedAt = 0L
                 aimPitch = Math.random().toFloat() * 12.5f - 2.5f
+                aimYawOffset = Math.random().toFloat() * 10f - 5f
             }
     }
     val locked = target ?: return@on release()
     val dist = hypot(locked.x - player.x, locked.z - player.z)
     val yaw = yawTo(locked)
-    rotation.look(yaw, aimPitch)
+    rotation.look(yaw + aimYawOffset, aimPitch)
     // a wide stop radius instead of an exact point, sliding past it still should leave the mob in reach
     // speed toward the ghost, used to predict the slide after releasing W
     val v = player.deltaMovement
