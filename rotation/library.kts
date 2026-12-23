@@ -3,15 +3,15 @@ import net.minecraft.util.Mth
 import kotlin.math.*
 
 // tween: t is time 0..1, the result is how much of the turn is done
-enum class Easing(val at: (Double) -> Double) {
-    LINEAR  ({ t -> t }),
-    SINE    ({ t -> (1 - cos(PI * t)) / 2 }),                   // slow, fast, slow
-    MINJERK ({ t -> t * t * t * (10 - 15 * t + 6 * t * t) }),   // model of human reaching
-    OUT     ({ t -> 1 - (1 - t).pow(3) }),                      // snap, then settle
-    BACK    ({ t -> 1 + 2 * (t - 1).pow(3) + (t - 1).pow(2) }), // ~4% overshoot, then correct
+enum class Easing(val at: (t: Double, c: Double) -> Double) {
+    LINEAR  ({ t, _ -> t }),
+    SINE    ({ t, _ -> (1 - cos(PI * t)) / 2 }),                             // slow, fast, slow
+    MINJERK ({ t, _ -> t * t * t * (10 - 15 * t + 6 * t * t) }),             // model of human reaching
+    OUT     ({ t, _ -> 1 - (1 - t).pow(3) }),                                // snap, then settle
+    BACK    ({ t, c -> 1 + (c + 1) * (t - 1).pow(3) + c * (t - 1).pow(2) }), // overshoot, then correct
 }
 
-var speed = 300.0 // average deg/s
+var speed = 180.0 // average deg/s
 var easing = Easing.OUT
 // human like flicks
 var autoEase = true
@@ -26,7 +26,10 @@ var autoEase = true
 var flickAngle = 70f
 // Easing.BACK's config
 // seconds before overshoot is corrected
-var correctDelay = 0.12
+var correctDelay = 0.32
+// how much to overshoot past target
+// 0.5 = 0.8%, 1.0 = 3.7%, 1.7 = 10%, 3.0 = 25%
+var overshoot = 1.0
 var active = false
     private set
 
@@ -70,12 +73,12 @@ fun update() {
     if (!active) return
     val player = Minecraft.getInstance().player ?: return
     var elapsed = (System.nanoTime() - startedAt) / 1e9
-    val peak = seconds * 2 / 3 // where Easing.BACK's overshoot tops out
+    val peak = seconds * (1 - 2 * overshoot / (3 * (overshoot + 1))) // where BACK tops out
     if (curve == Easing.BACK && elapsed > peak) {
         elapsed = max(peak, elapsed - correctDelay) // freeze at peak, then resume
     }
     val t = (elapsed / seconds).coerceAtMost(1.0)
-    val k = curve.at(t).toFloat()
+    val k = curve.at(t, overshoot).toFloat()
     player.yRot = fromYaw + deltaYaw * k
     player.xRot = (fromPitch + deltaPitch * k).coerceIn(-90f, 90f)
     active = t < 1.0
