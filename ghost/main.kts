@@ -32,6 +32,9 @@ var reactionMs = 400L
 // pause between stopping in front of ghost and left clicking it
 var attackDelayMs = 150L
 var stoppedAt = 0L
+// how close to the ghost should you stop, should be <3 else ur out of hitrange
+var stopDistance = 2.5
+var coastTicks = 2.0
 // full horizontal cone in degrees, ghosts inside it are prioritized when picking targets
 var targetFov = 110f
 val firstSeen = mutableMapOf<Int, Long>() // entity_id to spawn-noticed time
@@ -113,7 +116,10 @@ on<TickEvent.Client.End> {
     // TODO vary pitch instead of constant 0
     rotation.look(yaw, 0f)
     // a wide stop radius instead of an exact point, sliding past it still should leave the mob in reach
-    val inRange = dist <= 2.5
+    // speed toward the ghost, used to predict the slide after releasing W
+    val v = player.deltaMovement
+    val closing = (v.x * (locked.x - player.x) + v.z * (locked.z - player.z)) / max(dist, 0.1)
+    val inRange = dist - max(closing, 0.0) * coastTicks <= stopDistance
     val facing = abs(Mth.wrapDegrees(yaw - player.yRot)) < 45f
     mc.options.keyUp.setDown(!inRange && facing)
     if (!inRange || !facing) stoppedAt = 0L
