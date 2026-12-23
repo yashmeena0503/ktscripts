@@ -29,6 +29,14 @@ var target: Creeper? = null
 var lockedAt = 0L
 var aimPitch = 0f
 var aimYawOffset = 0f
+// each random yaw/pitch moves at-most 1/4 of the range from the last one
+// so if the min and max are 5 and -5, the range is 10, so the max increment at once can be 2.5
+// example 5 -> 2.5 -> 0 -> -2.5 -> -5.0 (not increments of exactly 2.5 but at MAX 2.5)
+// because otherwise u go from 5 to -5 which is weird
+fun drift(last: Float, min: Float, max: Float): Float {
+    val step = (max - min) / 4
+    return (last + (Math.random().toFloat() * 2f - 1f) * step).coerceIn(min, max)
+}
 // how long a ghost must exist before we "see" it, mimicing human reaction time for noticing respawns
 var reactionMs = 400L
 // pause between stopping in front of ghost and left clicking it
@@ -114,8 +122,8 @@ on<TickEvent.Client.End> {
                 target = it
                 lockedAt = now
                 stoppedAt = 0L
-                aimPitch = Math.random().toFloat() * 12.5f - 2.5f
-                aimYawOffset = Math.random().toFloat() * 10f - 5f
+                aimPitch = drift(aimPitch, 4f, 13f)
+                aimYawOffset = drift(aimYawOffset, -5f, 5f)
             }
     }
     val locked = target ?: return@on release()
