@@ -24,6 +24,9 @@ var autoEase = true
 // so any rotation under this angle will be done using Easing.OUT
 // and any rotation outside this angle will be done using Easing.BACK
 var flickAngle = 70f
+// Easing.BACK's config
+// seconds before overshoot is corrected
+var correctDelay = 0.12
 var active = false
     private set
 
@@ -66,7 +69,12 @@ fun lookAt(x: Double, y: Double, z: Double, ease: Easing? = null) {
 fun update() {
     if (!active) return
     val player = Minecraft.getInstance().player ?: return
-    val t = ((System.nanoTime() - startedAt) / 1e9 / seconds).coerceAtMost(1.0)
+    var elapsed = (System.nanoTime() - startedAt) / 1e9
+    val peak = seconds * 2 / 3 // where Easing.BACK's overshoot tops out
+    if (curve == Easing.BACK && elapsed > peak) {
+        elapsed = max(peak, elapsed - correctDelay) // freeze at peak, then resume
+    }
+    val t = (elapsed / seconds).coerceAtMost(1.0)
     val k = curve.at(t).toFloat()
     player.yRot = fromYaw + deltaYaw * k
     player.xRot = (fromPitch + deltaPitch * k).coerceIn(-90f, 90f)
