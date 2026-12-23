@@ -29,6 +29,9 @@ var target: Creeper? = null
 var lockedAt = 0L
 // how long a ghost must exist before we "see" it, mimicing human reaction time for noticing respawns
 var reactionMs = 400L
+// pause between stopping in front of ghost and left clicking it
+var attackDelayMs = 150L
+var stoppedAt = 0L
 // full horizontal cone in degrees, ghosts inside it are prioritized when picking targets
 var targetFov = 110f
 val firstSeen = mutableMapOf<Int, Long>() // entity_id to spawn-noticed time
@@ -102,7 +105,7 @@ on<TickEvent.Client.End> {
             .minByOrNull { player.distanceToSqr(it) }
             // also stops the current target from resetting its own 4s timeout
             ?.takeIf { current == null || player.distanceToSqr(it) < player.distanceToSqr(current) }
-            ?.let { target = it; lockedAt = now }
+            ?.let { target = it; lockedAt = now; stoppedAt = 0L }
     }
     val locked = target ?: return@on release()
     val dist = hypot(locked.x - player.x, locked.z - player.z)
@@ -110,10 +113,15 @@ on<TickEvent.Client.End> {
     // TODO vary pitch instead of constant 0
     rotation.look(yaw, 0f)
     // a wide stop radius instead of an exact point, sliding past it still should leave the mob in reach
-    mc.options.keyUp.setDown(dist > 2.5 && abs(Mth.wrapDegrees(yaw - player.yRot)) < 45f)
+    val inRange = dist <= 2.5
+    val facing = abs(Mth.wrapDegrees(yaw - player.yRot)) < 45f
+    mc.options.keyUp.setDown(!inRange && facing)
+    if (!inRange || !facing) stoppedAt = 0L
+    else if (stoppedAt == 0L) stoppedAt = now
 
     val hit = (mc.hitResult as? EntityHitResult)?.entity as? Creeper ?: return@on
     if (hit.id in ignored || !inArea(hit) || !noticed(hit)) return@on
+    if (hit.id == locked.id && (stoppedAt == 0L || now - stoppedAt < attackDelayMs)) return@on
     ignored[hit.id] = now + 500
     KeyMapping.click(InputConstants.getKey(mc.options.keyAttack.saveString()))
     // hitting a different ghost on the way is a free click, the lock stays
