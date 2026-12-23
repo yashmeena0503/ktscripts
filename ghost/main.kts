@@ -19,10 +19,13 @@ var active = false
 val mc = Minecraft.getInstance()
 val ghostY = 76 // only account for ghosts that are standing on the flat area
 var ghostCount = 0
-// entity_id to time the entity was clicked at
+// entity_id to time the entity was clicked/ignored at
 // because of high ping we cache the entities we have clicked
+// or also ignore them if we can't reach or click them under a certain threshold
 // and remove them after n miliseconds, below in code
-val clicked = mutableMapOf<Int, Long>()
+val ignored = mutableMapOf<Int, Long>()
+var target: Creeper? = null
+var lockedAt = 0L
 
 fun ghosts() = mc.level?.entitiesForRendering()
     ?.filterIsInstance<Creeper>()
@@ -55,6 +58,7 @@ fun release() {
 
 fun stop() {
     release()
+    target = null
 }
 
 on<TickEvent.Client.End> {
@@ -63,13 +67,22 @@ on<TickEvent.Client.End> {
     ghostCount = found.size
     val player = mc.player ?: return@on
     val now = System.currentTimeMillis()
-    clicked.values.removeIf { now - it > 500 } // remove after n miliseconds
-    val target = found
-        .filter { it.id !in clicked && !isBehindWall(it) }
-        .minByOrNull { player.distanceToSqr(it) }
+    ignored.values.removeIf { now > it }
+    target?.let {
+        if (!it.isAlive) target = null
+        else if (now - lockedAt > 4000) { // can't reach or hit it
+            ignored[it.id] = now + 5000
+            target = null
+        }
+    }
+    val locked = target
+        ?: found
+            .filter { it.id !in ignored && !isBehindWall(it) }
+            .minByOrNull { player.distanceToSqr(it) }
+            ?.also { target = it; lockedAt = now }
         ?: return@on release()
-    val dx = target.x - player.x
-    val dz = target.z - player.z
+    val dx = locked.x - player.x
+    val dz = locked.z - player.z
     val dist = hypot(dx, dz)
     val yaw = Math.toDegrees(atan2(dz, dx)).toFloat() - 90f
     // TODO vary pitch instead of constant 0
@@ -78,9 +91,11 @@ on<TickEvent.Client.End> {
     mc.options.keyUp.setDown(dist > 2.5 && abs(Mth.wrapDegrees(yaw - player.yRot)) < 45f)
 
     val hit = (mc.hitResult as? EntityHitResult)?.entity as? Creeper ?: return@on
-    if (hit.id in clicked) return@on
-    clicked[hit.id] = now
+    if (hit.id in ignored) return@on
+    ignored[hit.id] = now + 500
     KeyMapping.click(InputConstants.getKey(mc.options.keyAttack.saveString()))
+    // hitting a different ghost on the way is a free click, the lock stays
+    if (hit.id == locked.id) target = null
 }
 
 on<InputEvent.Keyboard.Press> {
