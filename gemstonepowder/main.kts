@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import kotlin.math.abs
 
 val name = "Gemstone Powder"
 var enabled by state { false }
@@ -47,7 +48,9 @@ on<WorldRenderEvent.Last> {
     if (!enabled) return@on
     val level = mc.level ?: return@on
     chests.removeIf { !level.getBlockState(it).`is`(Blocks.CHEST) }
+    val me = mc.player?.blockPosition() ?: return@on
     for (pos in chests) {
+        if (abs(pos.y - me.y) > 5 || abs(pos.x - me.x) > 40 || abs(pos.z - me.z) > 40) continue
         ParallaxBox.frame(AABB(pos), color, depth = false)
         ParallaxLine.tracer(Vec3.atCenterOf(pos).toVector3f(), color, depth = false)
     }
