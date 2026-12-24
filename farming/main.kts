@@ -63,6 +63,7 @@ on<InputEvent.Keyboard.Press> {
     if (enabled) {
         goingBackwards = true
         stillTicks = 0
+        if (holdLeft) mc.options.keyAttack.isDown = true
         mc.player?.let {
             startHotbar = it.inventory.selectedSlot
             startArmor = takeArmorSnapshot(it)
@@ -92,6 +93,10 @@ on<TickEvent.Client.Start> {
         serverInterrupted("your selected hotbar slot got changed!")
         return@on
     }
+    else if (holdLeft && !mc.options.keyAttack.isDown) {
+        serverInterrupted("left click got released!")
+        return@on
+    }
     // measure position change, 5 still ticks in a row = row end
     // a single still tick might happen on server lagback
     val moved = abs(player.x - lastX) + abs(player.z - lastZ) > 0.001
@@ -106,7 +111,6 @@ on<TickEvent.Client.Start> {
     val side = if (useRight) mc.options.keyRight else mc.options.keyLeft
     mc.options.keyDown.isDown = goingBackwards
     side.isDown = !goingBackwards
-    if (holdLeft) mc.options.keyAttack.isDown = true
 }
 
 on<GuiEvent.Render.Any.Post> {
