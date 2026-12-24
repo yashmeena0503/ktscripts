@@ -5,6 +5,8 @@ import foo.starred.kontext.abstraction.client.extension.mainThread
 import net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.ChatFormatting
+import net.minecraft.client.player.LocalPlayer
+import net.minecraft.world.entity.EquipmentSlot
 import kotlin.math.abs
 
 val name = "Farming"
@@ -18,6 +20,9 @@ val useRight = false
 // hold left click while enabled
 // used for debugging
 val holdLeft = false
+// the amount of ticks (1 tick = 50ms, so 20 ticks = 1 second)
+// to react in if you get watchdog'd ("react" here is just stopping completely for now)
+val reactionTimeInTicks = 20
 
 // NOTE config end
 
@@ -28,6 +33,21 @@ var goingBackwards = true
 var stillTicks = 0 // ticks u have been standing still for
 var lastX = 0.0
 var lastZ = 0.0
+// the hotbar slot that was selected when module was enabled
+var startHotbar = 0
+// the armor that was equpped when module was enabled
+var startArmor = listOf<String>()
+var stopDelayTicks = 0
+
+fun takeArmorSnapshot(player: LocalPlayer) = listOf(
+    EquipmentSlot.HEAD,
+    EquipmentSlot.CHEST,
+    EquipmentSlot.LEGS,
+    EquipmentSlot.FEET,
+).map {
+    val stack = player.getItemBySlot(it)
+    "${stack.item}|${stack.hoverName.string}"
+}
 
 fun stop() {
     mc.options.keyDown.isDown = false
@@ -39,16 +59,39 @@ fun stop() {
 on<InputEvent.Keyboard.Press> {
     if (keyEvent.key() != InputConstants.KEY_G || !mc.mouseHandler.isMouseGrabbed) return@on
     enabled = !enabled
+    stopDelayTicks = 0
     if (enabled) {
         goingBackwards = true
         stillTicks = 0
+        mc.player?.let {
+            startHotbar = it.inventory.selectedSlot
+            startArmor = takeArmorSnapshot(it)
+        }
     } else stop()
 }
 
 on<TickEvent.Client.Start> {
     if (!enabled) return@on
+    if (mc.gui.screen() != null) {
+        return@on
+    }
+
     val player = mc.player ?: return@on
 
+    if (stopDelayTicks > 0 && --stopDelayTicks == 0) {
+        enabled = false
+        stop()
+        return@on
+    }
+
+    if (takeArmorSnapshot(player) != startArmor) {
+        serverInterrupted("your armor got swapped!")
+        return@on
+    }
+    else if (player.inventory.selectedSlot != startHotbar ) {
+        serverInterrupted("your selected hotbar slot got changed!")
+        return@on
+    }
     // measure position change, 5 still ticks in a row = row end
     // a single still tick might happen on server lagback
     val moved = abs(player.x - lastX) + abs(player.z - lastZ) > 0.001
@@ -88,16 +131,15 @@ fun chat(message: Component, prefix: String? = null) {
         Minecraft.getInstance().player?.sendSystemMessage(component)
     }
 }
-fun serverInterrupted() {
+fun serverInterrupted(reason: String? = "unknown") {
     mainThread {
-        if (!enabled) return@mainThread
-        chat("server interrupted", name)
-        enabled = false
-        stop()
+        if (!enabled || stopDelayTicks > 0) return@mainThread
+        chat("[AntiWatchDog] ${reason}", name)
+        stopDelayTicks = reactionTimeInTicks
     }
 }
-on<PacketEvent.Receive, ClientboundPlayerRotationPacket> { serverInterrupted() }
-on<PacketEvent.Receive, ClientboundPlayerPositionPacket> { serverInterrupted() }
+on<PacketEvent.Receive, ClientboundPlayerRotationPacket> { serverInterrupted("you got rotated!") }
+on<PacketEvent.Receive, ClientboundPlayerPositionPacket> { serverInterrupted("you got teleported!") }
 
 unload {
     stop()
